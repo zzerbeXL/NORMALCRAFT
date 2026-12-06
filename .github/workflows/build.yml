@@ -1,0 +1,37 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: unpack mod.zip (if present)
+        run: |
+          if [ -f mod.zip ]; then unzip -o -q mod.zip; fi
+          ls -la
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 8
+
+      - name: gradle 4.10.3
+        run: |
+          wget -q https://services.gradle.org/distributions/gradle-4.10.3-bin.zip
+          unzip -q gradle-4.10.3-bin.zip
+          echo "$PWD/gradle-4.10.3/bin" >> $GITHUB_PATH
+
+      - name: build
+        run: gradle setupCIWorkspace build --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: madness-mod
+          path: build/libs/*.jar
