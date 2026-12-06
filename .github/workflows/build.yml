@@ -15,6 +15,7 @@ jobs:
       - name: unpack mod.zip (if present)
         run: |
           if [ -f mod.zip ]; then unzip -o -q mod.zip; fi
+          sed -i 's/14.23.5.2860/14.23.5.2859/' build.gradle
           ls -la
 
       - uses: actions/setup-java@v4
