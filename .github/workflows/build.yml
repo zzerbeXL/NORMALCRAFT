@@ -15,22 +15,62 @@ jobs:
       - name: unpack mod.zip (if present)
         run: |
           if [ -f mod.zip ]; then unzip -o -q mod.zip; fi
-          sed -i 's/14.23.5.2860/14.23.5.2859/' build.gradle
           ls -la
+
+      - name: write build.gradle (forgegradle 4.1, forge 2855)
+        run: |
+          cat > build.gradle <<'EOF'
+          buildscript {
+              repositories {
+                  mavenCentral()
+                  maven { url = 'https://maven.minecraftforge.net/' }
+              }
+              dependencies {
+                  classpath group: 'net.minecraftforge.gradle', name: 'ForgeGradle', version: '4.1.+', changing: true
+              }
+          }
+          apply plugin: 'net.minecraftforge.gradle'
+          apply plugin: 'java'
+
+          version = '1.0'
+          group = 'com.secret.madness'
+          archivesBaseName = 'madness'
+
+          sourceCompatibility = targetCompatibility = '1.8'
+
+          tasks.withType(JavaCompile) {
+              options.encoding = 'UTF-8'
+          }
+
+          minecraft {
+              mappings channel: 'stable', version: '39-1.12'
+          }
+
+          repositories {
+              mavenCentral()
+              maven { url = 'https://maven.minecraftforge.net/' }
+          }
+
+          dependencies {
+              minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2855'
+          }
+
+          jar.finalizedBy('reobfJar')
+          EOF
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 8
 
-      - name: gradle 4.10.3
+      - name: gradle 6.8.3
         run: |
-          wget -q https://services.gradle.org/distributions/gradle-4.10.3-bin.zip
-          unzip -q gradle-4.10.3-bin.zip
-          echo "$PWD/gradle-4.10.3/bin" >> $GITHUB_PATH
+          wget -q https://services.gradle.org/distributions/gradle-6.8.3-bin.zip
+          unzip -q gradle-6.8.3-bin.zip
+          echo "$PWD/gradle-6.8.3/bin" >> $GITHUB_PATH
 
       - name: build
-        run: gradle setupCIWorkspace build --no-daemon --stacktrace
+        run: gradle build --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
