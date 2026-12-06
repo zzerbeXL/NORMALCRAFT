@@ -8,7 +8,14 @@ env:
 
 jobs:
   build:
+    name: build (${{ matrix.name }})
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: fg3, java: '8', gradle: '4.10.3' }
+          - { name: fg6, java: '17', gradle: '8.1.1' }
     steps:
       - uses: actions/checkout@v4
 
@@ -17,16 +24,17 @@ jobs:
           if [ -f mod.zip ]; then unzip -o -q mod.zip; fi
           ls -la
 
-      - name: write build.gradle (forgegradle 4.1, forge 2855)
+      - name: write gradle files
         run: |
-          cat > build.gradle <<'EOF'
+          if [ "${{ matrix.name }}" = "fg3" ]; then
+          cat > build.gradle <<'EOF_FG3'
           buildscript {
               repositories {
                   mavenCentral()
                   maven { url = 'https://maven.minecraftforge.net/' }
               }
               dependencies {
-                  classpath group: 'net.minecraftforge.gradle', name: 'ForgeGradle', version: '4.1.+', changing: true
+                  classpath group: 'net.minecraftforge.gradle', name: 'ForgeGradle', version: '3.+', changing: true
               }
           }
           apply plugin: 'net.minecraftforge.gradle'
@@ -56,23 +64,70 @@ jobs:
           }
 
           jar.finalizedBy('reobfJar')
-          EOF
+          EOF_FG3
+          else
+          cat > build.gradle <<'EOF_FG6'
+          plugins {
+              id 'java'
+              id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+          }
+
+          version = '1.0'
+          group = 'com.secret.madness'
+          base {
+              archivesName = 'madness'
+          }
+
+          java {
+              sourceCompatibility = JavaVersion.VERSION_1_8
+              targetCompatibility = JavaVersion.VERSION_1_8
+          }
+
+          tasks.withType(JavaCompile) {
+              options.encoding = 'UTF-8'
+          }
+
+          minecraft {
+              mappings channel: 'stable', version: '39-1.12'
+          }
+
+          repositories {
+              mavenCentral()
+          }
+
+          dependencies {
+              minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2860'
+          }
+
+          jar.finalizedBy('reobfJar')
+          EOF_FG6
+          cat > settings.gradle <<'EOF_SET'
+          pluginManagement {
+              repositories {
+                  gradlePluginPortal()
+                  maven { url = 'https://maven.minecraftforge.net/' }
+              }
+          }
+          rootProject.name = 'madness'
+          EOF_SET
+          fi
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 8
+          java-version: ${{ matrix.java }}
 
-      - name: gradle 6.8.3
+      - name: gradle ${{ matrix.gradle }}
         run: |
-          wget -q https://services.gradle.org/distributions/gradle-6.8.3-bin.zip
-          unzip -q gradle-6.8.3-bin.zip
-          echo "$PWD/gradle-6.8.3/bin" >> $GITHUB_PATH
+          wget -q https://services.gradle.org/distributions/gradle-${{ matrix.gradle }}-bin.zip
+          unzip -q gradle-${{ matrix.gradle }}-bin.zip
+          echo "$PWD/gradle-${{ matrix.gradle }}/bin" >> $GITHUB_PATH
 
       - name: build
         run: gradle build --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
-          name: madness-mod
+          name: madness-${{ matrix.name }}
           path: build/libs/*.jar
+          if-no-files-found: error
